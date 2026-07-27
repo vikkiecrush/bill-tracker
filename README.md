@@ -3,14 +3,6 @@
 A standalone bill tracker — debit/credit bills, a debt payoff planner, and savings goals.
 Data is stored only in your phone's browser (localStorage) — nothing is sent anywhere.
 
-## Deploy to GitHub Pages
-
-1. Create a new GitHub repository (e.g. `bill-tracker`).
-2. Upload all 6 files in this folder (`index.html`, `manifest.json`, `sw.js`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) to the repo — they're all flat, no folders to worry about.
-3. In the repo, go to **Settings → Pages**.
-4. Under "Build and deployment", set **Source** to "Deploy from a branch", pick the `main` branch and `/ (root)` folder, then **Save**.
-5. Wait a minute or two, then GitHub will give you a URL like:
-   `https://<your-username>.github.io/bill-tracker/`
 
 ## Add to your phone's home screen
 
