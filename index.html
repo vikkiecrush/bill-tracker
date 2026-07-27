@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Bill Tracker</title>
+
+<!-- PWA / Add to Home Screen -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#10141C" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Bills" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" href="icon-192.png" />
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --ink: #10141C;
+    --panel: #1B212C;
+    --paper: #EDEAE2;
+    --mint: #4FD8AE;
+    --amber: #F2A93B;
+    --red: #E5484D;
+    --muted: #6B7280;
+    --line: #2A313E;
+    --savings: #6EA8FE;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+  input:focus, select:focus, button:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 2px;
+  }
+  button { font-family: inherit; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+
+  .hero { padding: 28px 20px 8px; display: flex; justify-content: center; }
+  .hero-tape {
+    width: 100%; max-width: 420px; background: var(--panel);
+    border-radius: 10px 10px 4px 4px; padding: 22px 22px 26px; position: relative;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .hero-label { font-family: 'Space Grotesk', sans-serif; font-size: 11px; letter-spacing: 0.12em; color: #6B7A99; margin-bottom: 6px; }
+  .hero-amount { font-family: 'IBM Plex Mono', monospace; font-size: 42px; font-weight: 600; letter-spacing: -0.01em; color: var(--mint); line-height: 1.1; }
+  .hero-row { display: flex; gap: 16px; margin-top: 12px; }
+  .hero-sub { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #9AA3B5; display: flex; align-items: center; gap: 5px; }
+  .overdue-tag {
+    margin-top: 12px; display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 11.5px;
+    color: var(--red); background: rgba(229,72,77,0.12); padding: 4px 9px; border-radius: 5px;
+  }
+  .tape-edge {
+    position: absolute; left: 0; right: 0; bottom: -6px; height: 12px;
+    background: linear-gradient(135deg, var(--panel) 25%, transparent 25%), linear-gradient(225deg, var(--panel) 25%, transparent 25%);
+    background-size: 12px 12px; background-position: 0 0;
+  }
+
+  .savings-strip {
+    max-width: 460px; margin: 14px auto 0; padding: 0 20px;
+  }
+  .savings-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .savings-card-label { font-family: 'Space Grotesk', sans-serif; font-size: 12.5px; color: #9AA3B5; display: flex; align-items: center; gap: 6px; }
+  .savings-card-amount { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 600; color: var(--savings); }
+
+  .body-wrap { max-width: 460px; margin: 0 auto; padding: 18px 20px 0; }
+  .filter-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+  .pill-group { display: flex; gap: 6px; }
+  .pill {
+    font-family: 'Space Grotesk', sans-serif; font-size: 12.5px; font-weight: 500; padding: 6px 13px;
+    border-radius: 20px; border: 1px solid var(--line); background: transparent; color: #9AA3B5; cursor: pointer;
+  }
+  .pill.active { background: var(--mint); color: var(--ink); border-color: var(--mint); }
+  .status-select {
+    font-family: 'Inter', sans-serif; font-size: 12.5px; background: var(--panel); color: var(--paper);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+  }
+
+  .list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .empty { text-align: center; color: var(--muted); font-size: 13.5px; padding: 30px 0; }
+  .row {
+    display: flex; align-items: center; gap: 12px; background: var(--panel); border-radius: 10px;
+    padding: 12px 14px; position: relative; overflow: hidden;
+  }
+  .row.paid { opacity: 0.55; }
+  .status-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+  .check-btn {
+    width: 22px; height: 22px; min-width: 22px; border-radius: 50%; border: 1.5px solid #3A4252;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; margin-left: 4px; background: transparent;
+  }
+  .row-main { flex: 1; min-width: 0; }
+  .row-top { display: flex; align-items: center; gap: 8px; }
+  .row-name { font-size: 14.5px; font-weight: 600; color: var(--paper); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-type { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #6B7A99; text-transform: uppercase; display: flex; align-items: center; gap: 3px; letter-spacing: 0.04em; }
+  .row-due { font-family: 'IBM Plex Mono', monospace; font-size: 12px; margin-top: 2px; }
+  .row-amount { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 600; color: var(--paper); white-space: nowrap; }
+  .icon-btn { background: transparent; border: none; color: #4B5364; cursor: pointer; padding: 4px; display: flex; }
+
+  .add-btn, .payoff-toggle, .savings-toggle {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 14px; padding: 13px 0;
+    border-radius: 10px; cursor: pointer;
+  }
+  .add-btn { border: 1px dashed #3A4252; background: transparent; color: #9AA3B5; }
+  .payoff-toggle, .savings-toggle { border: 1px solid var(--line); background: var(--panel); color: #9AA3B5; }
+
+  .panel-form { background: var(--panel); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+  .panel-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field {
+    font-family: 'Inter', sans-serif; font-size: 13.5px; background: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 12px; color: var(--paper); width: 100%;
+  }
+  .type-toggle { display: flex; gap: 8px; }
+  .type-btn {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px;
+    text-transform: capitalize; padding: 9px 0; border-radius: 8px; border: 1px solid var(--line);
+    background: transparent; color: #9AA3B5; cursor: pointer;
+  }
+  .type-btn.active { background: #2A313E; color: var(--paper); border-color: var(--mint); }
+  .error-text { color: var(--red); font-size: 12.5px; }
+  .submit-btn {
+    font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 14px; padding: 11px 0;
+    border-radius: 8px; border: none; background: var(--mint); color: var(--ink); cursor: pointer; margin-top: 4px;
+  }
+  .section { margin-top: 12px; }
+  .note-text { font-size: 12.5px; color: #9AA3B5; line-height: 1.5; }
+  .empty-text { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  .payoff-card { background: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .payoff-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .payoff-strategy { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 13.5px; text-transform: capitalize; }
+  .winner-tag {
+    display: flex; align-items: center; gap: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px;
+    color: var(--mint); background: rgba(79,216,174,0.12); padding: 3px 7px; border-radius: 5px;
+  }
+  .payoff-stat { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 600; color: var(--paper); margin-bottom: 2px; }
+  .payoff-stat-label { font-family: 'Inter', sans-serif; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+  .payoff-order { font-size: 12px; color: #9AA3B5; margin-top: 6px; }
+  .disclaimer { font-size: 11px; color: #4B5364; line-height: 1.5; margin-top: 2px; }
+
+  .goal-card { background: var(--panel); border-radius: 10px; padding: 12px 14px; }
+  .goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .goal-name { font-size: 14.5px; font-weight: 600; color: var(--paper); }
+  .goal-amounts { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #9AA3B5; white-space: nowrap; }
+  .goal-bar-bg { height: 6px; background: #10141C; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  .goal-bar-fill { height: 100%; background: var(--savings); border-radius: 4px; }
+  .goal-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .goal-add-input { flex: 1; font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+  .goal-add-btn {
+    font-family: 'Space Grotesk', sans-serif; font-size: 12.5px; font-weight: 600; padding: 8px 12px;
+    border-radius: 8px; border: none; background: var(--savings); color: var(--ink); cursor: pointer; white-space: nowrap;
+  }
+  .goal-delete { margin-left: auto; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const STORAGE_KEY = "billTrackerData:v1";
+const CAP = 600;
+
+let state = { bills: [], savings: [] };
+try {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) state = JSON.parse(raw);
+  if (!state.savings) state.savings = [];
+  if (!state.bills) state.bills = [];
+} catch (e) {}
+
+let ui = {
+  filterType: "all",
+  filterStatus: "all",
+  formOpen: false,
+  form: { name: "", amount: "", dueDate: "", type: "debit", apr: "" },
+  error: "",
+  payoffOpen: false,
+  monthlyBudget: "",
+  payoffResults: null,
+  savingsOpen: false,
+  goalForm: { name: "", target: "", current: "" },
+  goalAddInputs: {},
+};
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function formatMoney(n) {
+  return Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function daysUntil(dateStr) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const due = new Date(dateStr + "T00:00:00");
+  return Math.round((due - today) / 86400000);
+}
+function statusOf(bill) {
+  if (bill.paid) return "paid";
+  const d = daysUntil(bill.dueDate);
+  if (d < 0) return "overdue";
+  if (d <= 7) return "soon";
+  return "upcoming";
+}
+const STATUS_META = {
+  overdue: { label: "Overdue", color: "var(--red)" },
+  soon: { label: "Due soon", color: "var(--amber)" },
+  upcoming: { label: "Upcoming", color: "#6B7A99" },
+  paid: { label: "Paid", color: "var(--mint)" },
+};
+function formatDue(dateStr) {
+  const d = daysUntil(dateStr);
+  const date = new Date(dateStr + "T00:00:00");
+  const label = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (d === 0) return `${label} · today`;
+  if (d === 1) return `${label} · tomorrow`;
+  if (d < 0) return `${label} · ${Math.abs(d)}d overdue`;
+  return `${label} · in ${d}d`;
+}
+function estMinPayment(balance) { return Math.max(25, balance * 0.02); }
+
+function simulatePayoff(cards, monthlyBudget, strategy) {
+  let balances = cards.map(c => ({ ...c }));
+  const minPayments = balances.map(b => estMinPayment(b.balance));
+  let months = 0, totalInterest = 0;
+  while (balances.some(b => b.balance > 0.01) && months < CAP) {
+    months++;
+    let budgetLeft = monthlyBudget;
+    balances.forEach(b => {
+      if (b.balance > 0) { const interest = b.balance * (b.apr/100/12); totalInterest += interest; b.balance += interest; }
+    });
+    balances.forEach((b,i) => {
+      if (b.balance > 0) { const pay = Math.min(b.balance, minPayments[i]); b.balance -= pay; budgetLeft -= pay; }
+    });
+    const order = balances.map((b,i) => ({ apr: b.apr, balance: b.balance, i }))
+      .filter(b => b.balance > 0)
+      .sort((a,b) => strategy === "avalanche" ? b.apr - a.apr : a.balance - b.balance)
+      .map(b => b.i);
+    for (const i of order) {
+      if (budgetLeft <= 0) break;
+      const pay = Math.min(balances[i].balance, budgetLeft);
+      balances[i].balance -= pay; budgetLeft -= pay;
+    }
+  }
+  const priorityOrder = cards.slice()
+    .sort((a,b) => strategy === "avalanche" ? b.apr - a.apr : a.balance - b.balance)
+    .map(c => c.name);
+  return { months, totalInterest, hitCap: months >= CAP, priorityOrder };
+}
+
+// ---------- rendering ----------
+function render() {
+  const unpaid = state.bills.filter(b => !b.paid);
+  const total = unpaid.reduce((s,b) => s + Number(b.amount), 0);
+  const debit = unpaid.filter(b => b.type === "debit").reduce((s,b) => s + Number(b.amount), 0);
+  const credit = unpaid.filter(b => b.type === "credit").reduce((s,b) => s + Number(b.amount), 0);
+  const overdueCount = unpaid.filter(b => statusOf(b) === "overdue").length;
+  const totalSaved = state.savings.reduce((s,g) => s + Number(g.current || 0), 0);
+
+  const filtered = state.bills
+    .filter(b => ui.filterType === "all" || b.type === ui.filterType)
+    .filter(b => ui.filterStatus === "all" || statusOf(b) === ui.filterStatus)
+    .sort((a,b) => { if (!!a.paid !== !!b.paid) return a.paid ? 1 : -1; return new Date(a.dueDate) - new Date(b.dueDate); });
+
+  const creditCards = state.bills.filter(b => b.type === "credit" && !b.paid && b.apr != null && b.amount > 0);
+
+  document.getElementById("app").innerHTML = `
+    <div class="hero">
+      <div class="hero-tape">
+        <div class="hero-label">OUTSTANDING BALANCE</div>
+        <div class="hero-amount">$${formatMoney(total)}</div>
+        <div class="hero-row">
+          <div class="hero-sub">🏦 Debit $${formatMoney(debit)}</div>
+          <div class="hero-sub">💳 Credit $${formatMoney(credit)}</div>
+        </div>
+        ${overdueCount > 0 ? `<div class="overdue-tag">${overdueCount} bill${overdueCount>1?"s":""} overdue</div>` : ""}
+        <div class="tape-edge"></div>
+      </div>
+    </div>
+
+    <div class="savings-strip">
+      <div class="savings-card">
+        <div class="savings-card-label">🐷 Total saved</div>
+        <div class="savings-card-amount">$${formatMoney(totalSaved)}</div>
+      </div>
+    </div>
+
+    <div class="body-wrap">
+      <div class="filter-row">
+        <div class="pill-group">
+          ${["all","debit","credit"].map(v => `<button class="pill ${ui.filterType===v?"active":""}" data-filtertype="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join("")}
+        </div>
+        <select class="status-select" id="statusSelect">
+          ${["all","overdue","soon","upcoming","paid"].map(v => `<option value="${v}" ${ui.filterStatus===v?"selected":""}>${v==="all"?"All statuses":STATUS_META[v]?.label || v}</option>`).join("")}
+        </select>
+      </div>
+
+      <div class="list">
+        ${filtered.length === 0 ? `<div class="empty">${state.bills.length===0 ? "No bills yet. Add the first one below." : "Nothing matches these filters."}</div>` : ""}
+        ${filtered.map(bill => {
+          const status = statusOf(bill);
+          const meta = STATUS_META[status];
+          return `
+          <div class="row ${bill.paid?"paid":""}">
+            <div class="status-bar" style="background:${meta.color}"></div>
+            <button class="check-btn" data-toggle="${bill.id}" style="background:${bill.paid?"var(--mint)":"transparent"};border-color:${bill.paid?"var(--mint)":"#3A4252"}">
+              ${bill.paid ? "✓" : ""}
+            </button>
+            <div class="row-main">
+              <div class="row-top">
+                <span class="row-name">${esc(bill.name)}</span>
+                <span class="row-type">${bill.type === "credit" ? "💳" : "🏦"} ${bill.type}</span>
+              </div>
+              <div class="row-due" style="color:${bill.paid?"var(--muted)":meta.color}">${bill.paid ? "Paid" : formatDue(bill.dueDate)}</div>
+            </div>
+            <div class="row-amount">$${formatMoney(bill.amount)}</div>
+            <button class="icon-btn" data-delete="${bill.id}" aria-label="Delete bill">🗑</button>
+          </div>`;
+        }).join("")}
+      </div>
+
+      ${!ui.formOpen ? `
+        <button class="add-btn" id="openForm">➕ Add a bill</button>
+      ` : `
+        <div class="panel-form">
+          <div class="panel-header">
+            <span class="panel-title">New bill</span>
+            <button class="icon-btn" id="closeForm" aria-label="Close form">✕</button>
+          </div>
+          <input class="field" id="f_name" placeholder="Bill name (e.g. Rent, Visa card)" value="${esc(ui.form.name)}" />
+          <div class="form-grid">
+            <input class="field" id="f_amount" type="number" step="0.01" min="0" placeholder="Amount" value="${esc(ui.form.amount)}" />
+            <input class="field" id="f_dueDate" type="date" value="${esc(ui.form.dueDate)}" />
+          </div>
+          <div class="type-toggle">
+            ${["debit","credit"].map(t => `<button class="type-btn ${ui.form.type===t?"active":""}" data-formtype="${t}">${t==="credit"?"💳":"🏦"} ${t}</button>`).join("")}
+          </div>
+          ${ui.form.type === "credit" ? `<input class="field" id="f_apr" type="number" step="0.01" min="0" placeholder="APR % (e.g. 24.99) — optional, enables payoff plan" value="${esc(ui.form.apr)}" />` : ""}
+          ${ui.error ? `<div class="error-text">${esc(ui.error)}</div>` : ""}
+          <button class="submit-btn" id="submitBill">Add bill</button>
+        </div>
+      `}
+
+      <div class="section">
+        ${!ui.payoffOpen ? `
+          <button class="payoff-toggle" id="openPayoff">📉 Debt payoff plan</button>
+        ` : `
+          <div class="panel-form">
+            <div class="panel-header">
+              <span class="panel-title">Debt payoff plan</span>
+              <button class="icon-btn" id="closePayoff" aria-label="Close payoff plan">✕</button>
+            </div>
+            ${creditCards.length === 0 ? `
+              <div class="empty-text">Add an APR to at least one unpaid credit bill to compare payoff strategies.</div>
+            ` : `
+              <div class="note-text">
+                Compares two standard strategies across ${creditCards.length} card${creditCards.length>1?"s":""}:
+                <strong>avalanche</strong> (highest APR first) vs <strong>snowball</strong> (smallest balance first).
+                Minimum payments are estimated at 2% of balance or $25, whichever is higher, since exact minimums weren't provided.
+              </div>
+              <div style="display:flex; gap:8px;">
+                <input class="field" id="monthlyBudget" type="number" step="10" min="0" placeholder="Total $/month toward cards" value="${esc(ui.monthlyBudget)}" />
+                <button class="submit-btn" id="comparePayoff" style="margin-top:0; white-space:nowrap; padding:0 16px;">Compare</button>
+              </div>
+              ${ui.payoffResults ? `
+                <div style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
+                  ${["avalanche","snowball"].map(strategy => {
+                    const r = ui.payoffResults[strategy];
+                    const other = ui.payoffResults[strategy==="avalanche"?"snowball":"avalanche"];
+                    const isBetter = r.totalInterest <= other.totalInterest;
+                    return `
+                    <div class="payoff-card">
+                      <div class="payoff-card-header">
+                        <span class="payoff-strategy">${strategy}</span>
+                        ${isBetter ? `<span class="winner-tag">🏆 less interest</span>` : ""}
+                      </div>
+                      <div class="payoff-stat">${r.hitCap ? "600+ months" : `${r.months} month${r.months===1?"":"s"}`} <span class="payoff-stat-label">to debt-free</span></div>
+                      <div class="payoff-stat">$${formatMoney(r.totalInterest)} <span class="payoff-stat-label">total interest</span></div>
+                      <div class="payoff-order">Pay order: ${r.priorityOrder.map(esc).join(" → ")}</div>
+                    </div>`;
+                  }).join("")}
+                </div>
+              ` : ""}
+              <div class="disclaimer">Not financial advice — figures are estimates based on the balances and APRs you entered. For a plan tailored to your full situation, a financial advisor can help.</div>
+            `}
+          </div>
+        `}
+      </div>
+
+      <div class="section">
+        ${!ui.savingsOpen ? `
+          <button class="savings-toggle" id="openSavings">🐷 Savings goals</button>
+        ` : `
+          <div class="panel-form">
+            <div class="panel-header">
+              <span class="panel-title">Savings goals</span>
+              <button class="icon-btn" id="closeSavings" aria-label="Close savings">✕</button>
+            </div>
+
+            ${state.savings.length === 0 ? `<div class="empty-text">No goals yet. Add one below — say, an emergency fund or a house down payment.</div>` : `
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                ${state.savings.map(g => {
+                  const target = Number(g.target) || 0;
+                  const current = Number(g.current) || 0;
+                  const pct = target > 0 ? Math.min(100, (current/target)*100) : 0;
+                  return `
+                  <div class="goal-card">
+                    <div class="goal-top">
+                      <span class="goal-name">${esc(g.name)}</span>
+                      <span class="goal-amounts">$${formatMoney(current)}${target>0 ? ` / $${formatMoney(target)}` : ""}</span>
+                    </div>
+                    ${target > 0 ? `<div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%"></div></div>` : ""}
+                    <div class="goal-actions">
+                      <input class="field goal-add-input" type="number" step="10" placeholder="Add funds $" data-goaladd="${g.id}" />
+                      <button class="goal-add-btn" data-goaladdbtn="${g.id}">Add</button>
+                      <button class="icon-btn goal-delete" data-goaldelete="${g.id}" aria-label="Delete goal">🗑</button>
+                    </div>
+                  </div>`;
+                }).join("")}
+              </div>
+            `}
+
+            <div class="form-grid" style="margin-top:6px;">
+              <input class="field" id="g_name" placeholder="Goal name" value="${esc(ui.goalForm.name)}" />
+              <input class="field" id="g_target" type="number" step="10" min="0" placeholder="Target $ (optional)" value="${esc(ui.goalForm.target)}" />
+            </div>
+            <input class="field" id="g_current" type="number" step="10" min="0" placeholder="Already saved $ (optional)" value="${esc(ui.goalForm.current)}" />
+            ${ui.goalError ? `<div class="error-text">${esc(ui.goalError)}</div>` : ""}
+            <button class="submit-btn" id="addGoal">Add goal</button>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+
+  attachHandlers();
+}
+
+function attachHandlers() {
+  document.querySelectorAll("[data-filtertype]").forEach(el => {
+    el.onclick = () => { ui.filterType = el.dataset.filtertype; render(); };
+  });
+  const statusSelect = document.getElementById("statusSelect");
+  if (statusSelect) statusSelect.onchange = (e) => { ui.filterStatus = e.target.value; render(); };
+
+  document.querySelectorAll("[data-toggle]").forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.toggle;
+      state.bills = state.bills.map(b => b.id === id ? { ...b, paid: !b.paid } : b);
+      save(); render();
+    };
+  });
+  document.querySelectorAll("[data-delete]").forEach(el => {
+    el.onclick = () => {
+      state.bills = state.bills.filter(b => b.id !== el.dataset.delete);
+      save(); render();
+    };
+  });
+
+  const openForm = document.getElementById("openForm");
+  if (openForm) openForm.onclick = () => { ui.formOpen = true; render(); };
+  const closeForm = document.getElementById("closeForm");
+  if (closeForm) closeForm.onclick = () => { ui.formOpen = false; ui.error = ""; render(); };
+
+  ["f_name","f_amount","f_dueDate","f_apr"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.oninput = (e) => {
+      const key = id.replace("f_","");
+      ui.form[key] = e.target.value;
+    };
+  });
+  document.querySelectorAll("[data-formtype]").forEach(el => {
+    el.onclick = () => { ui.form.type = el.dataset.formtype; render(); };
+  });
+  const submitBill = document.getElementById("submitBill");
+  if (submitBill) submitBill.onclick = () => {
+    if (!ui.form.name.trim()) { ui.error = "Give the bill a name."; render(); return; }
+    if (!ui.form.amount || Number(ui.form.amount) <= 0) { ui.error = "Enter an amount above zero."; render(); return; }
+    if (!ui.form.dueDate) { ui.error = "Pick a due date."; render(); return; }
+    ui.error = "";
+    state.bills.push({
+      id: uid(), name: ui.form.name.trim(), amount: Number(ui.form.amount), dueDate: ui.form.dueDate,
+      type: ui.form.type, apr: ui.form.type === "credit" && ui.form.apr ? Number(ui.form.apr) : null, paid: false,
+    });
+    ui.form = { name: "", amount: "", dueDate: "", type: "debit", apr: "" };
+    ui.formOpen = false;
+    save(); render();
+  };
+
+  const openPayoff = document.getElementById("openPayoff");
+  if (openPayoff) openPayoff.onclick = () => { ui.payoffOpen = true; render(); };
+  const closePayoff = document.getElementById("closePayoff");
+  if (closePayoff) closePayoff.onclick = () => { ui.payoffOpen = false; ui.payoffResults = null; render(); };
+  const monthlyBudget = document.getElementById("monthlyBudget");
+  if (monthlyBudget) monthlyBudget.oninput = (e) => { ui.monthlyBudget = e.target.value; };
+  const comparePayoff = document.getElementById("comparePayoff");
+  if (comparePayoff) comparePayoff.onclick = () => {
+    const budget = Number(ui.monthlyBudget);
+    if (!budget || budget <= 0) return;
+    const creditCards = state.bills.filter(b => b.type === "credit" && !b.paid && b.apr != null && b.amount > 0)
+      .map(b => ({ name: b.name, balance: b.amount, apr: b.apr }));
+    ui.payoffResults = {
+      avalanche: simulatePayoff(creditCards, budget, "avalanche"),
+      snowball: simulatePayoff(creditCards, budget, "snowball"),
+    };
+    render();
+  };
+
+  const openSavings = document.getElementById("openSavings");
+  if (openSavings) openSavings.onclick = () => { ui.savingsOpen = true; render(); };
+  const closeSavings = document.getElementById("closeSavings");
+  if (closeSavings) closeSavings.onclick = () => { ui.savingsOpen = false; render(); };
+
+  ["g_name","g_target","g_current"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.oninput = (e) => { ui.goalForm[id.replace("g_","")] = e.target.value; };
+  });
+  const addGoal = document.getElementById("addGoal");
+  if (addGoal) addGoal.onclick = () => {
+    if (!ui.goalForm.name.trim()) { ui.goalError = "Give the goal a name."; render(); return; }
+    ui.goalError = "";
+    state.savings.push({
+      id: uid(), name: ui.goalForm.name.trim(),
+      target: ui.goalForm.target ? Number(ui.goalForm.target) : 0,
+      current: ui.goalForm.current ? Number(ui.goalForm.current) : 0,
+    });
+    ui.goalForm = { name: "", target: "", current: "" };
+    save(); render();
+  };
+  document.querySelectorAll("[data-goaladdbtn]").forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.goaladdbtn;
+      const input = document.querySelector(`[data-goaladd="${id}"]`);
+      const amt = Number(input.value);
+      if (!amt) return;
+      state.savings = state.savings.map(g => g.id === id ? { ...g, current: Number(g.current||0) + amt } : g);
+      save(); render();
+    };
+  });
+  document.querySelectorAll("[data-goaldelete]").forEach(el => {
+    el.onclick = () => {
+      state.savings = state.savings.filter(g => g.id !== el.dataset.goaldelete);
+      save(); render();
+    };
+  });
+}
+
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
